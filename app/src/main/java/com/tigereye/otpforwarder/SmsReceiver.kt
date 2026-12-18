@@ -4,61 +4,54 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
-import org.json.JSONObject
-import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
+import kotlin.concurrent.thread
 
 class SmsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
 
         val prefs = context.getSharedPreferences("tiger_otp_prefs", Context.MODE_PRIVATE)
-        if (!prefs.getBoolean("enabled", true)) return
+        val url = prefs.getString("webhook_url", "")?.trim().orEmpty()
+        val key = prefs.getString("api_key", "")?.trim().orEmpty()
+        val filter = prefs.getString("sender_filter", "IVAC_BD")?.trim().orEmpty().ifEmpty { "IVAC_BD" }
 
-        val scriptUrl = prefs.getString("script_url", "")?.trim().orEmpty()
-        val apiKey = prefs.getString("api_key", "")?.trim().orEmpty()
-        if (scriptUrl.isEmpty() || apiKey.isEmpty()) return
+        if (url.isEmpty()) return
 
-        val slotIndex = intent.extras?.getInt("slot", -1) ?: -1
-        val subId = intent.extras?.getInt("subscription", -1) ?: -1
-        val simLabel = if (slotIndex >= 0) "SIM_${slotIndex + 1}" else "SUB_$subId"
+        val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent) ?: return
+        val sender = messages.firstOrNull()?.originatingAddress.orEmpty()
+        val body = messages.joinToString("") { it.messageBody.orEmpty() }
 
-        val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
-        if (messages.isNullOrEmpty()) return
+        if (!sender.contains(filter, ignoreCase = true) && !body.contains(filter, ignoreCase = true)) return
 
-        val sender = messages[0].originatingAddress.orEmpty()
-        val fullBody = messages.joinToString("") { it.messageBody.orEmpty() }
-        if (!sender.contains("IVAC", ignoreCase = true)) return
+        OtpForwarder.sendOtp(url, key, sender, body)
+    }
+}
 
-        val savedPhone = prefs.getString("phone_label", "")?.trim().orEmpty()
-        val phoneValue = if (savedPhone.isNotEmpty()) savedPhone else simLabel
-
-        Thread {
+object OtpForwarder {
+    fun sendOtp(webhookUrl: String, apiKey: String, sender: String, message: String, onDone: ((String) -> Unit)? = null) {
+        thread {
             try {
-                val payload = JSONObject().apply {
-                    put("key", apiKey)
-                    put("phone", phoneValue)
-                    put("sender", sender)
-                    put("message", fullBody)
-                    put("strictSender", true)
-                }
+                val sep = if (webhookUrl.contains("?")) "&" else "?"
+                val fullUrl = webhookUrl + sep +
+                    "api_key=" + URLEncoder.encode(apiKey, "UTF-8") +
+                    "&sender=" + URLEncoder.encode(sender, "UTF-8") +
+                    "&message=" + URLEncoder.encode(message, "UTF-8")
 
-                val conn = (URL(scriptUrl).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    connectTimeout = 10000
-                    readTimeout = 10000
-                    doOutput = true
-                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                val conn = (URL(fullUrl).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 15000
+                    readTimeout = 15000
+                    instanceFollowRedirects = true
                 }
-
-                OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { writer ->
-                    writer.write(payload.toString())
-                    writer.flush()
-                }
-                conn.responseCode
+                val code = conn.responseCode
                 conn.disconnect()
-            } catch (_: Exception) {}
-        }.start()
+                onDone?.invoke("Sent (HTTP $code)")
+            } catch (e: Exception) {
+                onDone?.invoke("Failed: ${e.message}")
+            }
+        }
     }
 }

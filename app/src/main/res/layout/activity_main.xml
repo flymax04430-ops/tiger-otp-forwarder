@@ -2,48 +2,66 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:padding="16dp">
+    android:padding="20dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Tiger OTP Forwarder"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:paddingBottom="12dp" />
+
         <EditText
-            android:id="@+id/etScriptUrl"
+            android:id="@+id/etWebhookUrl"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="Google Apps Script Web App URL (/exec)"
-            android:inputType="textUri" />
+            android:inputType="textUri"
+            android:padding="12dp" />
 
         <EditText
             android:id="@+id/etApiKey"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
             android:hint="API Key"
-            android:inputType="textPassword" />
+            android:inputType="text"
+            android:layout_marginTop="10dp"
+            android:padding="12dp" />
 
         <EditText
-            android:id="@+id/etPhoneLabel"
+            android:id="@+id/etSenderFilter"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:hint="Sender Filter (default: IVAC_BD)"
+            android:inputType="text"
             android:layout_marginTop="10dp"
-            android:hint="Optional Phone / SIM Label (leave blank for any)"
-            android:inputType="text" />
-
-        <Switch
-            android:id="@+id/swEnabled"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="Enable Forwarding" />
+            android:padding="12dp" />
 
         <Button
             android:id="@+id/btnSave"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="Save" />
+            android:text="Save Settings"
+            android:layout_marginTop="14dp" />
+
+        <Button
+            android:id="@+id/btnTest"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Send Test OTP"
+            android:layout_marginTop="8dp" />
+
+        <TextView
+            android:id="@+id/tvStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Status: Ready"
+            android:paddingTop="14dp" />
     </LinearLayout>
 </ScrollView>
